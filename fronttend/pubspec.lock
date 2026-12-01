@@ -137,6 +137,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.9.3+6"
+  fl_downloader:
+    dependency: "direct main"
+    description:
+      name: fl_downloader
+      sha256: "5f268a9cd8dea6304a2eebf4b7a3460c7b3471fc902a5fbca8fdbd88e463a034"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.2.0"
   flutter:
     dependency: "direct main"
     description: flutter

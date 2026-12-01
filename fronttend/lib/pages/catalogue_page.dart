@@ -1,4 +1,6 @@
+
 import 'package:flutter/material.dart';
+import 'package:fl_downloader/fl_downloader.dart';
 import '../services/device_service.dart';
 
 class CataloguePage extends StatefulWidget {
@@ -19,70 +21,66 @@ class _CataloguePageState extends State<CataloguePage> {
   String? _errorMessage;
   String _searchQuery = '';
 
-  
-Future<void> _loadDevices() async {
-  setState(() {
-    _isLoading = true;
-    _errorMessage = null;
-  });
+  Future<void> _loadDevices() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
 
-  try {
-    final devices = await _deviceService.getDevices();
-    debugPrint('APPAREILS API : $devices');
+    try {
+      final devices = await _deviceService.getDevices();
+      debugPrint('APPAREILS API : $devices');
 
-    setState(() {
-      _catalogDevices = devices.map((device) {
-        return _convertDevice(
-          Map<String, dynamic>.from(device),
-        );
-      }).toList();
-    });
-  } catch (e) {
-    setState(() {
-      _errorMessage = e.toString();
-    });
-  } finally {
-    setState(() {
-      _isLoading = false;
-    });
+      setState(() {
+        _catalogDevices = devices.map((device) {
+          return _convertDevice(
+            Map<String, dynamic>.from(device),
+          );
+        }).toList();
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = e.toString();
+      });
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
-}
 
-
-
-Map<String, dynamic> _convertDevice(Map<String, dynamic> data) {
-  return {
-    'id': data['id'],
-    'name': data['nom'] ?? 'Appareil sans nom',
-    'category': 'Catégorie ${data['category_id']}',
-    'releaseDate': data['date_sortie'] ?? 'Date inconnue',
-    'repairScore': double.tryParse(
-      data['indice_reparabilite']?.toString() ?? '',
-    ) ?? 0.0,
-    'image': data['photo'],
-    'icon': Icons.devices,
-    'description': data['description'] ?? 'Aucune description disponible',
-    'manualTitle': data['manual_titre'] ?? 'Aucun manuel disponible',
-    'manualPdf': data['manual_pdf'],
-    'tools': data['outils'] ?? 'Outils non renseignés',
-    'steps': List<String>.from(data['etapes_reparation'] ?? []),
-  };
-}
-
-  
+  Map<String, dynamic> _convertDevice(Map<String, dynamic> data) {
+    return {
+      'id': data['id'],
+      'name': data['nom'] ?? 'Appareil sans nom',
+      'category': 'Catégorie ${data['category_id']}',
+      'releaseDate': data['date_sortie'] ?? 'Date inconnue',
+      'repairScore': double.tryParse(
+            data['indice_reparabilite']?.toString() ?? '',
+          ) ??
+          0.0,
+      'image': data['photo'],
+      'icon': Icons.devices,
+      'description': data['description'] ?? 'Aucune description disponible',
+      'manualTitle': data['manual_titre'] ?? 'Aucun manuel disponible',
+      'manualPdf': data['manual_pdf'],
+      'tools': data['outils'] ?? 'Outils non renseignés',
+      'steps': List<String>.from(data['etapes_reparation'] ?? []),
+    };
+  }
 
   @override
-void initState() {
-  super.initState();
+  void initState() {
+    super.initState();
 
-  _loadDevices();
+    _loadDevices();
 
-  _searchController.addListener(() {
-    setState(() {
-      _searchQuery = _searchController.text.toLowerCase();
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text.toLowerCase();
+      });
     });
-  });
-}
+  }
 
   @override
   void dispose() {
@@ -96,7 +94,6 @@ void initState() {
     return const Color(0xFFC62828);
   }
 
-  // Ouvre la nouvelle page de détail complète quand on clique sur un appareil
   void _openDetailPage(BuildContext context, Map<String, dynamic> device) {
     Navigator.push(
       context,
@@ -131,7 +128,6 @@ void initState() {
       body: SafeArea(
         child: Column(
           children: [
-            // 1. EN-TÊTE RESPONSIVE
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 700),
@@ -191,7 +187,6 @@ void initState() {
               ),
             ),
 
-            // 2. BARRE DE RECHERCHE RESPONSIVE
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 700),
@@ -247,7 +242,6 @@ void initState() {
 
             const SizedBox(height: 10),
 
-            // 3. CONTENEUR BLEU & LISTE ADAPTATIVE
             Expanded(
               child: Container(
                 width: double.infinity,
@@ -283,7 +277,6 @@ void initState() {
                           ),
                         ),
                         const SizedBox(height: 12),
-
                         Expanded(
                           child: !isSearching
                               ? const Center(
@@ -314,7 +307,8 @@ void initState() {
                                       ),
                                     )
                                   : ListView.separated(
-                                      padding: const EdgeInsets.only(bottom: 24),
+                                      padding:
+                                          const EdgeInsets.only(bottom: 24),
                                       itemCount: filteredDevices.length,
                                       separatorBuilder: (_, __) =>
                                           const SizedBox(height: 14),
@@ -339,7 +333,6 @@ void initState() {
     );
   }
 
-  // Carte de fiche technique responsive (cliquable)
   Widget _buildDeviceReferenceCard(
     BuildContext context,
     Map<String, dynamic> device,
@@ -371,40 +364,37 @@ void initState() {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Miniature adaptative
                 Container(
                   width: thumbSize,
                   height: thumbSize,
                   decoration: BoxDecoration(
-  color: const Color(0xFFE8F5E9),
-  borderRadius: BorderRadius.circular(16),
-),
-child: hasImage
-    ? ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Image.network(
-          Uri.parse(
-            _imageBaseUrl,
-          ).resolve(device['image'].toString()).toString(),
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) {
-            return const Icon(
-              Icons.devices,
-              size: 44,
-              color: Color(0xFF2E7D32),
-            );
-          },
-        ),
-      )
-    : Icon(
-        device['icon'] as IconData,
-        size: isSmallScreen ? 36 : 44,
-        color: const Color(0xFF2E7D32),
-      ),
+                    color: const Color(0xFFE8F5E9),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: hasImage
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.network(
+                            Uri.parse(_imageBaseUrl)
+                                .resolve(device['image'].toString())
+                                .toString(),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Icon(
+                                Icons.devices,
+                                size: 44,
+                                color: Color(0xFF2E7D32),
+                              );
+                            },
+                          ),
+                        )
+                      : Icon(
+                          device['icon'] as IconData,
+                          size: isSmallScreen ? 36 : 44,
+                          color: const Color(0xFF2E7D32),
+                        ),
                 ),
                 const SizedBox(width: 10),
-
-                // Infos principales
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,8 +452,6 @@ child: hasImage
                   ),
                 ),
                 const SizedBox(width: 6),
-
-                // Badge Score
                 Container(
                   padding: EdgeInsets.symmetric(
                     horizontal: isSmallScreen ? 8 : 10,
@@ -507,8 +495,6 @@ child: hasImage
               ),
             ),
             const SizedBox(height: 12),
-
-            // Bas de carte adaptatif (Outils + Bouton Manuel)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -570,7 +556,7 @@ child: hasImage
 }
 
 // ============================================================================
-// NOUVELLE PAGE DE DÉTAIL DE L'APPAREIL & MANUEL (100% RESPONSIVE)
+// PAGE DE DÉTAIL DE L'APPAREIL & MANUEL
 // ============================================================================
 class FicheMaterielDetailPage extends StatelessWidget {
   final Map<String, dynamic> device;
@@ -581,6 +567,70 @@ class FicheMaterielDetailPage extends StatelessWidget {
     if (score >= 8.0) return const Color(0xFF2E7D32);
     if (score >= 6.0) return const Color(0xFFFF8F00);
     return const Color(0xFFC62828);
+  }
+
+  // Téléchargement réel du manuel PDF
+  Future<void> _downloadManual(BuildContext context) async {
+    final String rawPath = (device['manualPdf'] ?? '').toString().trim();
+
+    if (rawPath.isEmpty || rawPath == 'null') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Aucun manuel PDF disponible pour cet appareil.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      final Uri? parsedUri = Uri.tryParse(rawPath);
+
+      final Uri manualUri =
+          parsedUri != null && parsedUri.hasScheme
+              ? parsedUri
+              : Uri.parse('https://eco-repair-api.onrender.com/')
+                  .resolve(rawPath);
+
+      if (manualUri.scheme != 'https' && manualUri.scheme != 'http') {
+        throw Exception('Adresse du manuel invalide.');
+      }
+
+      String fileName = manualUri.pathSegments.isNotEmpty
+          ? Uri.decodeComponent(manualUri.pathSegments.last)
+          : 'manuel.pdf';
+
+      if (fileName.isEmpty) {
+        fileName = 'manuel.pdf';
+      }
+
+      debugPrint('URL DU MANUEL : $manualUri');
+      debugPrint('NOM DU FICHIER : $fileName');
+
+      await FlDownloader.download(
+        manualUri.toString(),
+        fileName: fileName,
+      );
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF2E7D32),
+          content: Text('Téléchargement lancé : $fileName'),
+        ),
+      );
+    } catch (e) {
+      debugPrint('ERREUR TÉLÉCHARGEMENT MANUEL : $e');
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.red,
+          content: Text('Échec du téléchargement : $e'),
+        ),
+      );
+    }
   }
 
   @override
@@ -638,7 +688,6 @@ class FicheMaterielDetailPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 1. CARTE DE LA FICHE MATÉRIEL
                           Container(
                             padding: EdgeInsets.all(isSmallScreen ? 14 : 18),
                             decoration: BoxDecoration(
@@ -747,40 +796,47 @@ class FicheMaterielDetailPage extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 14),
 
-                                // Image de l'appareil (Responsive)
+                                // Image de l'appareil
                                 Container(
-  height: (screenSize.height * 0.20).clamp(
-    130.0,
-    190.0,
-  ),
-  width: double.infinity,
-  decoration: BoxDecoration(
-    color: const Color(0xFFE8F5E9),
-    borderRadius: BorderRadius.circular(18),
-  ),
-  child: hasImage
-      ? ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: Image.network(
-            Uri.parse('https://eco-repair-api.onrender.com/')
-                .resolve(device['image'].toString())
-                .toString(),
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) {
-              return Icon(
-                device['icon'] as IconData,
-                size: isSmallScreen ? 52 : 64,
-                color: const Color(0xFF2E7D32),
-              );
-            },
-          ),
-        )
-      : Icon(
-          device['icon'] as IconData,
-          size: isSmallScreen ? 52 : 64,
-          color: const Color(0xFF2E7D32),
-        ),
-),
+                                  height: (screenSize.height * 0.20).clamp(
+                                    130.0,
+                                    190.0,
+                                  ),
+                                  width: double.infinity,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE8F5E9),
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: hasImage
+                                      ? ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                          child: Image.network(
+                                            Uri.parse(
+                                              'https://eco-repair-api.onrender.com/',
+                                            )
+                                                .resolve(
+                                                  device['image'].toString(),
+                                                )
+                                                .toString(),
+                                            fit: BoxFit.contain,
+                                            errorBuilder:
+                                                (context, error, stackTrace) {
+                                              return Icon(
+                                                device['icon'] as IconData,
+                                                size: isSmallScreen ? 52 : 64,
+                                                color:
+                                                    const Color(0xFF2E7D32),
+                                              );
+                                            },
+                                          ),
+                                        )
+                                      : Icon(
+                                          device['icon'] as IconData,
+                                          size: isSmallScreen ? 52 : 64,
+                                          color: const Color(0xFF2E7D32),
+                                        ),
+                                ),
                                 const SizedBox(height: 14),
 
                                 Text(
@@ -831,7 +887,7 @@ class FicheMaterielDetailPage extends StatelessWidget {
 
                           const SizedBox(height: 20),
 
-                          // 2. BLOC DU MANUEL & PROCÉDURE (Exactement comme ta pop-up)
+                          // Bloc du manuel & procédure
                           Container(
                             padding: EdgeInsets.all(isSmallScreen ? 14 : 18),
                             decoration: BoxDecoration(
@@ -907,19 +963,7 @@ class FicheMaterielDetailPage extends StatelessWidget {
                                         borderRadius: BorderRadius.circular(14),
                                       ),
                                     ),
-                                    onPressed: () {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          backgroundColor:
-                                              const Color(0xFF2E7D32),
-                                          content: Text(
-                                            'Téléchargement de "${device['manualTitle']}" lancé...',
-                                          ),
-                                        ),
-                                      );
-                                    },
+                                    onPressed: () => _downloadManual(context),
                                     icon: const Icon(Icons.download),
                                     label: const FittedBox(
                                       fit: BoxFit.scaleDown,
