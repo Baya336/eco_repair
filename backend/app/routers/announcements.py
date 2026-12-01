@@ -241,28 +241,21 @@ def convert_flutter_data(data: dict):
 # UPLOADER UNE PHOTO
 # ============================================================
 
+
+# ============================================================
+# UPLOADER UNE PHOTO
+# ============================================================
+
 @router.post("/upload-photo")
 async def upload_announcement_photo(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user)
 ):
-    """Enregistre la photo d'une annonce sur le serveur."""
+    """Enregistre une photo en vérifiant son format réel."""
 
-    # Formats autorisés
-    allowed_types = {
-        "image/jpeg": ".jpg",
-        "image/png": ".png",
-        "image/webp": ".webp",
-    }
-
-    if file.content_type not in allowed_types:
-        raise HTTPException(
-            status_code=400,
-            detail="Format non autorisé. Utilisez JPG, PNG ou WEBP."
-        )
-
-    # Lire le fichier et limiter sa taille à 5 Mo
-    photo_content = await file.read()
+    # Lire la photo avec une limite de taille
+    max_size = 5 * 1024 * 1024
+    photo_content = await file.read(max_size + 1)
 
     if not photo_content:
         raise HTTPException(
@@ -270,35 +263,59 @@ async def upload_announcement_photo(
             detail="Le fichier envoyé est vide."
         )
 
-    max_size = 5 * 1024 * 1024
-
     if len(photo_content) > max_size:
         raise HTTPException(
             status_code=400,
             detail="La photo ne doit pas dépasser 5 Mo."
         )
 
-    # Dossier de stockage : app/uploads/announcements
+    # Vérifier le format réel à partir de la signature du fichier
+    extension = None
+
+    # JPEG
+    if photo_content.startswith(b"\xff\xd8\xff"):
+        extension = ".jpg"
+
+    # PNG
+    elif photo_content.startswith(b"\x89PNG\r\n\x1a\n"):
+        extension = ".png"
+
+    # WEBP
+    elif (
+        photo_content.startswith(b"RIFF")
+        and photo_content[8:12] == b"WEBP"
+    ):
+        extension = ".webp"
+
+    if extension is None:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Format de photo non reconnu. "
+                "Utilisez une image JPG, PNG ou WEBP. "
+                "Les photos HEIC ne sont pas acceptées."
+            )
+        )
+
+    # Dossier de stockage
     upload_dir = (
-    Path(__file__).resolve().parent.parent.parent
-    / "uploads"
-    / "announcements"
-)
+        Path(__file__).resolve().parent.parent.parent
+        / "uploads"
+        / "announcements"
+    )
 
     upload_dir.mkdir(parents=True, exist_ok=True)
 
-    # Générer un nom de fichier unique
-    extension = allowed_types[file.content_type]
+    # Nom unique du fichier
     filename = f"{uuid4().hex}{extension}"
-
     photo_path = upload_dir / filename
 
     try:
         photo_path.write_bytes(photo_content)
 
         print("PHOTO ENREGISTRÉE :", photo_path.resolve())
-        print("FICHIER EXISTE :", photo_path.exists())
-
+        print("FORMAT DÉTECTÉ :", extension)
+        print("TAILLE :", len(photo_content))
 
     except OSError:
         raise HTTPException(
@@ -309,8 +326,6 @@ async def upload_announcement_photo(
     return {
         "photo": f"/uploads/announcements/{filename}"
     }
-
-
 
 # ============================================================
 # CREER UNE ANNONCE
