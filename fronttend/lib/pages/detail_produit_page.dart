@@ -81,9 +81,6 @@ class _DetailProduitPageState extends State<DetailProduitPage> {
       return;
     }
 
-    // Récupérer l'identifiant de l'annonce.
-    // Depuis la page d'accueil : id
-    // Depuis le panier : announcement_id
     final dynamic rawId =
         widget.item['announcement_id'] ?? widget.item['id'];
 
@@ -103,7 +100,6 @@ class _DetailProduitPageState extends State<DetailProduitPage> {
 
     final String contact = _contactController.text.trim();
     final String commentaire = _commentaireController.text.trim();
-    final String nom = _nomController.text.trim();
 
     setState(() {
       _isSubmitting = true;
@@ -111,22 +107,12 @@ class _DetailProduitPageState extends State<DetailProduitPage> {
 
     try {
       if (isDon) {
-        // ==========================================
-        // DEMANDE DE DON
-        // POST /reservations/
-        // ==========================================
-
         await _authService.createReservation(
           announcementId: announcementId,
           contact: contact,
           creneauRetrait: commentaire,
         );
       } else {
-        // ==========================================
-        // DEMANDE DE PRÊT
-        // POST /loan-requests/
-        // ==========================================
-
         final bool isEmail = contact.contains('@');
 
         await _authService.createLoanRequest(
@@ -139,14 +125,12 @@ class _DetailProduitPageState extends State<DetailProduitPage> {
         );
       }
 
-      // Le serveur a confirmé l'enregistrement.
       if (!mounted) return;
 
       setState(() {
         _demandeValidee = true;
         _isSubmitting = false;
 
-        // Ajouter la demande au suivi local.
         globalUserRequests.insert(0, {
           'title': widget.item['name'] ?? 'Annonce',
           'type': isDon ? 'Don' : 'Prêt',
@@ -202,7 +186,12 @@ class _DetailProduitPageState extends State<DetailProduitPage> {
     final bool isSmallScreen = screenWidth < 380;
 
     final bool isDon = widget.item['type'] == 'Don';
-    final bool hasImage = widget.item['image'] != null;
+
+    // CORRECTION : vérifier que le chemin de la photo n'est pas vide.
+    final String imagePath =
+        (widget.item['image'] ?? '').toString().trim();
+
+    final bool hasImage = imagePath.isNotEmpty;
 
     final String location =
         (widget.item['location'] ?? 'Campus Évry').toString();
@@ -355,6 +344,8 @@ class _DetailProduitPageState extends State<DetailProduitPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 14),
+
+                                // IMAGE : CORRECTION DU CHARGEMENT DISTANT
                                 Container(
                                   height: (screenSize.height * 0.18).clamp(
                                     115.0,
@@ -364,25 +355,41 @@ class _DetailProduitPageState extends State<DetailProduitPage> {
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFE8F5E9),
                                     borderRadius: BorderRadius.circular(18),
-                                    image: hasImage
-                                        ? DecorationImage(
-                                            image: AssetImage(
-                                              widget.item['image'] as String,
-                                            ),
-                                            fit: BoxFit.cover,
-                                          )
-                                        : null,
                                   ),
                                   child: !hasImage
-    ? Icon(
-        widget.item['category']?.toString() == '1'
-            ? Icons.memory
-            : Icons.devices,
-        size: isSmallScreen ? 52 : 64,
-        color: const Color(0xFF2E7D32),
-      )
-    : null,
+                                      ? Icon(
+                                          widget.item['category']
+                                                      ?.toString() ==
+                                                  'Pièces détachées'
+                                              ? Icons.memory
+                                              : Icons.devices,
+                                          size: isSmallScreen ? 52 : 64,
+                                          color: const Color(0xFF2E7D32),
+                                        )
+                                      : ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                          child: Image.network(
+                                            imagePath.startsWith('http://') ||
+                                                    imagePath.startsWith(
+                                                        'https://')
+                                                ? imagePath
+                                                : Uri.parse(
+                                                    '${AuthService.baseUrl}/',
+                                                  ).resolve(imagePath).toString(),
+                                            width: double.infinity,
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (_, __, ___) => Icon(
+                                              Icons.devices,
+                                              size:
+                                                  isSmallScreen ? 52 : 64,
+                                              color:
+                                                  const Color(0xFF2E7D32),
+                                            ),
+                                          ),
+                                        ),
                                 ),
+
                                 const SizedBox(height: 14),
                                 Text(
                                   widget.item['name'] as String? ?? 'Annonce',
