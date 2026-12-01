@@ -611,45 +611,40 @@ final List<Map<String, dynamic>> allItems = [
             const SizedBox(height: 8),
 
             // IMAGE
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5E9),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: imagePath == null || imagePath.isEmpty
-                    ? Icon(
-                        itemIcon,
-                        size: 44,
-                        color: const Color(0xFF2E7D32),
-                      )
-                    : ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: imagePath.startsWith('http://') ||
-                                imagePath.startsWith('https://')
-                            ? Image.network(
-                                imagePath,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => Icon(
-                                  itemIcon,
-                                  size: 44,
-                                  color: const Color(0xFF2E7D32),
-                                ),
-                              )
-                            : Image.asset(
-                                imagePath,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => Icon(
-                                  itemIcon,
-                                  size: 44,
-                                  color: const Color(0xFF2E7D32),
-                                ),
-                              ),
-                      ),
+Expanded(
+  child: Container(
+    width: double.infinity,
+    decoration: BoxDecoration(
+      color: const Color(0xFFE8F5E9),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: imagePath == null || imagePath.isEmpty
+        ? Icon(
+            itemIcon,
+            size: 44,
+            color: const Color(0xFF2E7D32),
+          )
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Image.network(
+              imagePath.startsWith('http://') ||
+                      imagePath.startsWith('https://')
+                  ? imagePath
+                  : Uri.parse('${AuthService.baseUrl}/')
+                      .resolve(imagePath)
+                      .toString(),
+              fit: BoxFit.contain,
+              width: double.infinity,
+              errorBuilder: (_, __, ___) => Icon(
+                itemIcon,
+                size: 44,
+                color: const Color(0xFF2E7D32),
               ),
             ),
-            const SizedBox(height: 8),
+          ),
+  ),
+),
+const SizedBox(height: 8),
 
             // TITRE
             Text(
