@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class DeviceService {
-  static const String baseUrl = 'http://10.0.2.2:8000';
+  static const String baseUrl = 'https://eco-repair-api.onrender.com';
 
   // RÉCUPÉRER TOUS LES APPAREILS
   Future<List<dynamic>> getDevices() async {

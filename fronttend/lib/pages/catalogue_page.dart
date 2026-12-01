@@ -11,7 +11,7 @@ class CataloguePage extends StatefulWidget {
 class _CataloguePageState extends State<CataloguePage> {
   final TextEditingController _searchController = TextEditingController();
   final DeviceService _deviceService = DeviceService();
-  static const String _imageBaseUrl = 'http://10.0.2.2:8000/';
+  static const String _imageBaseUrl = 'https://eco-repair-api.onrender.com/';
 
   List<Map<String, dynamic>> _catalogDevices = [];
 
@@ -762,7 +762,7 @@ class FicheMaterielDetailPage extends StatelessWidget {
       ? ClipRRect(
           borderRadius: BorderRadius.circular(18),
           child: Image.network(
-            Uri.parse('http://10.0.2.2:8000/')
+            Uri.parse('https://eco-repair-api.onrender.com/')
                 .resolve(device['image'].toString())
                 .toString(),
             fit: BoxFit.contain,
