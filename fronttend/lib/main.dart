@@ -1,7 +1,13 @@
+
 import 'package:flutter/material.dart';
+import 'package:fl_downloader/fl_downloader.dart';
 import 'pages/welcomepage.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await FlDownloader.initialize();
+
   runApp(const EcoRepairApp());
 }
 
@@ -14,7 +20,9 @@ class EcoRepairApp extends StatelessWidget {
       title: 'EcoRepair',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E7D32)),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF2E7D32),
+        ),
         useMaterial3: true,
       ),
       // C'est ici que démarre l'application :
