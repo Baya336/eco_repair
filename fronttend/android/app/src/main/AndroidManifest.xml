@@ -4,11 +4,6 @@
     <!-- Autorisation d'accès à Internet -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Stockage pour Android 9 et versions antérieures -->
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
-
     <application
         android:label="eco_repair"
         android:name="${applicationName}"
@@ -36,14 +31,12 @@
 
         </activity>
 
-        <!-- Configuration Flutter -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
 
     </application>
 
-    <!-- Requête pour le traitement de texte -->
     <queries>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />
