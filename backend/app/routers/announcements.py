@@ -1,6 +1,6 @@
 
+import os
 from decimal import Decimal, InvalidOperation
-from pathlib import Path
 from uuid import uuid4
 
 from fastapi import (
@@ -14,6 +14,7 @@ from fastapi import (
 from pydantic import ValidationError
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from supabase import create_client
 
 from app.schemas import (
     AnnouncementCreate,
@@ -22,6 +23,28 @@ from app.schemas import (
 )
 from app.dependencies import get_db, get_current_user
 from app.models import Announcement, User
+
+
+# ============================================================
+# CONFIGURATION SUPABASE
+# ============================================================
+
+SUPABASE_BUCKET = os.getenv("SUPABASE_BUCKET", "annonces")
+
+
+def get_supabase_client():
+    """Crée le client Supabase à partir des variables Render."""
+
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+
+    if not url or not key:
+        raise HTTPException(
+            status_code=500,
+            detail="Configuration du stockage Supabase manquante."
+        )
+
+    return create_client(url, key)
 
 
 router = APIRouter(
@@ -89,7 +112,6 @@ def convert_decimal(value, field_name):
         )
 
 
-    
 def convert_flutter_data(data: dict):
     """
     Convertit les données Flutter vers AnnouncementCreate.
@@ -238,12 +260,7 @@ def convert_flutter_data(data: dict):
 
 
 # ============================================================
-# UPLOADER UNE PHOTO
-# ============================================================
-
-
-# ============================================================
-# UPLOADER UNE PHOTO
+# UPLOADER UNE PHOTO SUR SUPABASE
 # ============================================================
 
 @router.post("/upload-photo")
@@ -251,7 +268,7 @@ async def upload_announcement_photo(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user)
 ):
-    """Enregistre une photo en vérifiant son format réel."""
+    """Enregistre durablement une photo dans Supabase Storage."""
 
     # Lire la photo avec une limite de taille
     max_size = 5 * 1024 * 1024
@@ -270,24 +287,26 @@ async def upload_announcement_photo(
         )
 
     # Vérifier le format réel à partir de la signature du fichier
-    extension = None
 
     # JPEG
     if photo_content.startswith(b"\xff\xd8\xff"):
         extension = ".jpg"
+        content_type = "image/jpeg"
 
     # PNG
     elif photo_content.startswith(b"\x89PNG\r\n\x1a\n"):
         extension = ".png"
+        content_type = "image/png"
 
     # WEBP
     elif (
         photo_content.startswith(b"RIFF")
-        and photo_content[8:12] == b"WEBP"
+        and photo_content[8:12] == "WEBP".encode()
     ):
         extension = ".webp"
+        content_type = "image/webp"
 
-    if extension is None:
+    else:
         raise HTTPException(
             status_code=400,
             detail=(
@@ -297,35 +316,47 @@ async def upload_announcement_photo(
             )
         )
 
-    # Dossier de stockage
-    upload_dir = (
-        Path(__file__).resolve().parent.parent.parent
-        / "uploads"
-        / "announcements"
-    )
-
-    upload_dir.mkdir(parents=True, exist_ok=True)
-
-    # Nom unique du fichier
-    filename = f"{uuid4().hex}{extension}"
-    photo_path = upload_dir / filename
+    # Nom unique du fichier, organisé par utilisateur
+    filename = f"{current_user.id}/{uuid4().hex}{extension}"
 
     try:
-        photo_path.write_bytes(photo_content)
+        # Connexion à Supabase
+        supabase = get_supabase_client()
 
-        print("PHOTO ENREGISTRÉE :", photo_path.resolve())
+        # Envoyer la photo dans le bucket annonces
+        supabase.storage.from_(SUPABASE_BUCKET).upload(
+            path=filename,
+            file=photo_content,
+            file_options={
+                "content-type": content_type,
+                "upsert": "false"
+            }
+        )
+
+        # Récupérer l'URL publique de la photo
+        photo_url = supabase.storage.from_(
+            SUPABASE_BUCKET
+        ).get_public_url(filename)
+
+        print("PHOTO ENREGISTRÉE SUR SUPABASE :", photo_url)
         print("FORMAT DÉTECTÉ :", extension)
         print("TAILLE :", len(photo_content))
 
-    except OSError:
+        return {
+            "photo": photo_url
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        print("ERREUR SUPABASE :", str(e))
+
         raise HTTPException(
             status_code=500,
-            detail="Impossible d'enregistrer la photo sur le serveur."
+            detail="Impossible d'enregistrer la photo."
         )
 
-    return {
-        "photo": f"/uploads/announcements/{filename}"
-    }
 
 # ============================================================
 # CREER UNE ANNONCE
@@ -373,8 +404,6 @@ def create_announcement(
         )
 
     return announcement_to_dict(new_announcement)
-
-    
 
 
 # ============================================================
