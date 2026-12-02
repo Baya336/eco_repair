@@ -1,6 +1,8 @@
 
+import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:fl_downloader/fl_downloader.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import '../services/device_service.dart';
 
 class CataloguePage extends StatefulWidget {
@@ -570,80 +572,114 @@ class FicheMaterielDetailPage extends StatelessWidget {
   }
 
   // Téléchargement réel du manuel PDF
-   Future<void> _downloadManual(BuildContext context) async {
-  final String rawPath = (device['manualPdf'] ?? '').toString().trim();
-
-  if (rawPath.isEmpty || rawPath == 'null') {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Aucun manuel PDF disponible pour cet appareil.'),
-      ),
-    );
-    return;
-  }
+   
+Future<void> _downloadManual(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
 
   try {
-    final Uri? parsedUri = Uri.tryParse(rawPath);
+    final String rawPath =
+        (device['manualPdf'] ?? '').toString().trim();
 
-    final Uri manualUri =
-        parsedUri != null && parsedUri.hasScheme
-            ? parsedUri
-            : Uri.parse('https://eco-repair-api.onrender.com/')
-                .resolve(rawPath);
-
-    if (!manualUri.hasAuthority ||
-        (manualUri.scheme != 'https' && manualUri.scheme != 'http')) {
-      throw Exception('Adresse du manuel invalide.');
+    if (rawPath.isEmpty || rawPath == 'null') {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Aucun manuel PDF disponible pour cet appareil.'),
+        ),
+      );
+      return;
     }
 
-    final String fileName = manualUri.pathSegments.isNotEmpty
-        ? Uri.decodeComponent(manualUri.pathSegments.last)
-        : 'manuel.pdf';
+    // Construction de l'URL du PDF
+    final Uri baseUri =
+        Uri.parse('https://eco-repair-api.onrender.com/');
 
-    if (!fileName.toLowerCase().endsWith('.pdf')) {
-      throw Exception('Le fichier demandé ne semble pas être un PDF.');
+    final Uri manualUri =
+        rawPath.startsWith('http://') ||
+                rawPath.startsWith('https://')
+            ? Uri.parse(rawPath)
+            : baseUri.resolve(rawPath);
+
+    if (!manualUri.hasAuthority ||
+        !['http', 'https'].contains(manualUri.scheme)) {
+      throw Exception('URL du manuel invalide.');
     }
 
     debugPrint('URL DU MANUEL : $manualUri');
-    debugPrint('NOM DU FICHIER : $fileName');
 
-    // Vérification de la permission de stockage
-    final permission = await FlDownloader.requestPermission();
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Téléchargement en cours...')),
+    );
 
-    if (permission != StoragePermissionStatus.granted) {
+    // Récupération du PDF
+    final response = await http.get(manualUri).timeout(
+      const Duration(seconds: 90),
+    );
+
+    debugPrint('STATUT HTTP : ${response.statusCode}');
+    debugPrint('TAILLE : ${response.bodyBytes.length}');
+
+    if (response.statusCode != 200) {
       throw Exception(
-        'Permission de téléchargement refusée. '
-        'Vérifie les autorisations de ton téléphone.',
+        'Erreur serveur HTTP ${response.statusCode}',
       );
     }
 
-    // Lancement du téléchargement
-    await FlDownloader.download(
-      manualUri.toString(),
-      fileName: fileName,
+    final bytes = response.bodyBytes;
+
+    // Vérification de la signature PDF
+    if (bytes.length < 5 ||
+        String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+      throw Exception(
+        'Le fichier reçu n’est pas un PDF valide.',
+      );
+    }
+
+    // Récupération du nom
+    String fileName = Uri.decodeComponent(
+      manualUri.pathSegments.isNotEmpty
+          ? manualUri.pathSegments.last
+          : 'manuel.pdf',
     );
+
+    if (!fileName.toLowerCase().endsWith('.pdf')) {
+      fileName = 'manuel.pdf';
+    }
+
+    // Dossier privé de l'application
+    final directory = await getApplicationDocumentsDirectory();
+
+    final file = File('${directory.path}/$fileName');
+
+    // Enregistrement du PDF
+    await file.writeAsBytes(bytes, flush: true);
+
+    debugPrint('PDF ENREGISTRÉ : ${file.path}');
 
     if (!context.mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         backgroundColor: const Color(0xFF2E7D32),
-        content: Text('Demande de téléchargement envoyée : $fileName'),
+        duration: const Duration(seconds: 6),
+        content: Text('PDF téléchargé : $fileName'),
       ),
     );
-  } catch (e) {
-    debugPrint('ERREUR TÉLÉCHARGEMENT MANUEL : $e');
+  } catch (e, stackTrace) {
+    debugPrint('ERREUR TÉLÉCHARGEMENT : $e');
+    debugPrint('STACK TRACE : $stackTrace');
 
     if (!context.mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         backgroundColor: Colors.red,
+        duration: const Duration(seconds: 8),
         content: Text('Échec du téléchargement : $e'),
       ),
     );
   }
 }
+
 
   @override
   Widget build(BuildContext context) {
