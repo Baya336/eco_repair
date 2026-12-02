@@ -1,8 +1,6 @@
 
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
+import 'package:fl_downloader/fl_downloader.dart';
 import '../services/device_service.dart';
 
 class CataloguePage extends StatefulWidget {
@@ -15,7 +13,9 @@ class CataloguePage extends StatefulWidget {
 class _CataloguePageState extends State<CataloguePage> {
   final TextEditingController _searchController = TextEditingController();
   final DeviceService _deviceService = DeviceService();
-  static const String _imageBaseUrl = 'https://eco-repair-api.onrender.com/';
+
+  static const String _imageBaseUrl =
+      'https://eco-repair-api.onrender.com/';
 
   List<Map<String, dynamic>> _catalogDevices = [];
 
@@ -33,6 +33,8 @@ class _CataloguePageState extends State<CataloguePage> {
       final devices = await _deviceService.getDevices();
       debugPrint('APPAREILS API : $devices');
 
+      if (!mounted) return;
+
       setState(() {
         _catalogDevices = devices.map((device) {
           return _convertDevice(
@@ -41,13 +43,17 @@ class _CataloguePageState extends State<CataloguePage> {
         }).toList();
       });
     } catch (e) {
+      if (!mounted) return;
+
       setState(() {
         _errorMessage = e.toString();
       });
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -63,7 +69,8 @@ class _CataloguePageState extends State<CataloguePage> {
           0.0,
       'image': data['photo'],
       'icon': Icons.devices,
-      'description': data['description'] ?? 'Aucune description disponible',
+      'description':
+          data['description'] ?? 'Aucune description disponible',
       'manualTitle': data['manual_titre'] ?? 'Aucun manuel disponible',
       'manualPdf': data['manual_pdf'],
       'tools': data['outils'] ?? 'Outils non renseignés',
@@ -78,6 +85,8 @@ class _CataloguePageState extends State<CataloguePage> {
     _loadDevices();
 
     _searchController.addListener(() {
+      if (!mounted) return;
+
       setState(() {
         _searchQuery = _searchController.text.toLowerCase();
       });
@@ -96,7 +105,10 @@ class _CataloguePageState extends State<CataloguePage> {
     return const Color(0xFFC62828);
   }
 
-  void _openDetailPage(BuildContext context, Map<String, dynamic> device) {
+  void _openDetailPage(
+    BuildContext context,
+    Map<String, dynamic> device,
+  ) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -266,7 +278,8 @@ class _CataloguePageState extends State<CataloguePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 4.0),
                           child: Text(
                             'RÉFÉRENTIEL TECHNIQUE & MANUELS',
                             overflow: TextOverflow.ellipsis,
@@ -280,48 +293,67 @@ class _CataloguePageState extends State<CataloguePage> {
                         ),
                         const SizedBox(height: 12),
                         Expanded(
-                          child: !isSearching
+                          child: _isLoading
                               ? const Center(
-                                  child: SingleChildScrollView(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 20.0,
-                                    ),
-                                    child: Text(
-                                      '🔍 Tape un nom de matériel dans la barre de recherche ci-dessus pour afficher sa fiche technique et ses guides de réparation.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: Colors.white60,
-                                        fontSize: 13.5,
-                                        height: 1.4,
-                                      ),
-                                    ),
+                                  child: CircularProgressIndicator(
+                                    color: Color(0xFF4CAF50),
                                   ),
                                 )
-                              : filteredDevices.isEmpty
-                                  ? const Center(
+                              : _errorMessage != null
+                                  ? Center(
                                       child: Text(
-                                        'Aucun matériel trouvé pour cette recherche.',
+                                        'Erreur de chargement : $_errorMessage',
                                         textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: Colors.white60,
+                                        style: const TextStyle(
+                                          color: Colors.white70,
                                           fontSize: 13,
                                         ),
                                       ),
                                     )
-                                  : ListView.separated(
-                                      padding:
-                                          const EdgeInsets.only(bottom: 24),
-                                      itemCount: filteredDevices.length,
-                                      separatorBuilder: (_, __) =>
-                                          const SizedBox(height: 14),
-                                      itemBuilder: (context, index) {
-                                        return _buildDeviceReferenceCard(
-                                          context,
-                                          filteredDevices[index],
-                                          isSmallScreen,
-                                        );
-                                      },
-                                    ),
+                                  : !isSearching
+                                      ? const Center(
+                                          child: SingleChildScrollView(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: 20.0,
+                                            ),
+                                            child: Text(
+                                              '🔍 Tape un nom de matériel dans la barre de recherche ci-dessus pour afficher sa fiche technique et ses guides de réparation.',
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                color: Colors.white60,
+                                                fontSize: 13.5,
+                                                height: 1.4,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                      : filteredDevices.isEmpty
+                                          ? const Center(
+                                              child: Text(
+                                                'Aucun matériel trouvé pour cette recherche.',
+                                                textAlign: TextAlign.center,
+                                                style: TextStyle(
+                                                  color: Colors.white60,
+                                                  fontSize: 13,
+                                                ),
+                                              ),
+                                            )
+                                          : ListView.separated(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 24,
+                                              ),
+                                              itemCount:
+                                                  filteredDevices.length,
+                                              separatorBuilder: (_, __) =>
+                                                  const SizedBox(height: 14),
+                                              itemBuilder: (context, index) {
+                                                return _buildDeviceReferenceCard(
+                                                  context,
+                                                  filteredDevices[index],
+                                                  isSmallScreen,
+                                                );
+                                              },
+                                            ),
                         ),
                       ],
                     ),
@@ -563,7 +595,10 @@ class _CataloguePageState extends State<CataloguePage> {
 class FicheMaterielDetailPage extends StatelessWidget {
   final Map<String, dynamic> device;
 
-  const FicheMaterielDetailPage({super.key, required this.device});
+  const FicheMaterielDetailPage({
+    super.key,
+    required this.device,
+  });
 
   Color _getScoreColor(double score) {
     if (score >= 8.0) return const Color(0xFF2E7D32);
@@ -571,115 +606,90 @@ class FicheMaterielDetailPage extends StatelessWidget {
     return const Color(0xFFC62828);
   }
 
-  // Téléchargement réel du manuel PDF
-   
-Future<void> _downloadManual(BuildContext context) async {
-  final messenger = ScaffoldMessenger.of(context);
+  // Téléchargement du manuel PDF dans le dossier public Téléchargements.
+  Future<void> _downloadManual(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
 
-  try {
-    final String rawPath =
-        (device['manualPdf'] ?? '').toString().trim();
+    try {
+      final String rawPath =
+          (device['manualPdf'] ?? '').toString().trim();
 
-    if (rawPath.isEmpty || rawPath == 'null') {
+      if (rawPath.isEmpty || rawPath == 'null') {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Aucun manuel PDF disponible pour cet appareil.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      final Uri baseUri =
+          Uri.parse('https://eco-repair-api.onrender.com/');
+
+      final Uri manualUri =
+          rawPath.startsWith('http://') ||
+                  rawPath.startsWith('https://')
+              ? Uri.parse(rawPath)
+              : baseUri.resolve(rawPath);
+
+      if (!manualUri.hasAuthority ||
+          !['http', 'https'].contains(manualUri.scheme)) {
+        throw Exception('URL du manuel invalide.');
+      }
+
+      String fileName = Uri.decodeComponent(
+        manualUri.pathSegments.isNotEmpty
+            ? manualUri.pathSegments.last
+            : 'manuel.pdf',
+      );
+
+      if (!fileName.toLowerCase().endsWith('.pdf')) {
+        fileName = 'manuel.pdf';
+      }
+
+      debugPrint('URL DU MANUEL : $manualUri');
+      debugPrint('NOM DU FICHIER : $fileName');
+
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Aucun manuel PDF disponible pour cet appareil.'),
+          content: Text('Préparation du téléchargement...'),
         ),
       );
-      return;
-    }
 
-    // Construction de l'URL du PDF
-    final Uri baseUri =
-        Uri.parse('https://eco-repair-api.onrender.com/');
+      // Téléchargement Android dans le dossier public Téléchargements.
+      await FlDownloader.download(
+        manualUri.toString(),
+        fileName: fileName,
+      );
 
-    final Uri manualUri =
-        rawPath.startsWith('http://') ||
-                rawPath.startsWith('https://')
-            ? Uri.parse(rawPath)
-            : baseUri.resolve(rawPath);
+      if (!context.mounted) return;
 
-    if (!manualUri.hasAuthority ||
-        !['http', 'https'].contains(manualUri.scheme)) {
-      throw Exception('URL du manuel invalide.');
-    }
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF2E7D32),
+          duration: const Duration(seconds: 6),
+          content: Text(
+            'Téléchargement lancé : $fileName. Consulte tes notifications.',
+          ),
+        ),
+      );
+    } catch (e, stackTrace) {
+      debugPrint('ERREUR TÉLÉCHARGEMENT : $e');
+      debugPrint('STACK TRACE : $stackTrace');
 
-    debugPrint('URL DU MANUEL : $manualUri');
+      if (!context.mounted) return;
 
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Téléchargement en cours...')),
-    );
-
-    // Récupération du PDF
-    final response = await http.get(manualUri).timeout(
-      const Duration(seconds: 90),
-    );
-
-    debugPrint('STATUT HTTP : ${response.statusCode}');
-    debugPrint('TAILLE : ${response.bodyBytes.length}');
-
-    if (response.statusCode != 200) {
-      throw Exception(
-        'Erreur serveur HTTP ${response.statusCode}',
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 8),
+          content: Text('Échec du téléchargement : $e'),
+        ),
       );
     }
-
-    final bytes = response.bodyBytes;
-
-    // Vérification de la signature PDF
-    if (bytes.length < 5 ||
-        String.fromCharCodes(bytes.take(5)) != '%PDF-') {
-      throw Exception(
-        'Le fichier reçu n’est pas un PDF valide.',
-      );
-    }
-
-    // Récupération du nom
-    String fileName = Uri.decodeComponent(
-      manualUri.pathSegments.isNotEmpty
-          ? manualUri.pathSegments.last
-          : 'manuel.pdf',
-    );
-
-    if (!fileName.toLowerCase().endsWith('.pdf')) {
-      fileName = 'manuel.pdf';
-    }
-
-    // Dossier privé de l'application
-    final directory = await getApplicationDocumentsDirectory();
-
-    final file = File('${directory.path}/$fileName');
-
-    // Enregistrement du PDF
-    await file.writeAsBytes(bytes, flush: true);
-
-    debugPrint('PDF ENREGISTRÉ : ${file.path}');
-
-    if (!context.mounted) return;
-
-    messenger.showSnackBar(
-      SnackBar(
-        backgroundColor: const Color(0xFF2E7D32),
-        duration: const Duration(seconds: 6),
-        content: Text('PDF téléchargé : $fileName'),
-      ),
-    );
-  } catch (e, stackTrace) {
-    debugPrint('ERREUR TÉLÉCHARGEMENT : $e');
-    debugPrint('STACK TRACE : $stackTrace');
-
-    if (!context.mounted) return;
-
-    messenger.showSnackBar(
-      SnackBar(
-        backgroundColor: Colors.red,
-        duration: const Duration(seconds: 8),
-        content: Text('Échec du téléchargement : $e'),
-      ),
-    );
   }
-}
-
 
   @override
   Widget build(BuildContext context) {
@@ -906,7 +916,10 @@ Future<void> _downloadManual(BuildContext context) async {
                                   ),
                                 ),
                                 const SizedBox(height: 12),
-                                const Divider(height: 1, color: Colors.black12),
+                                const Divider(
+                                  height: 1,
+                                  color: Colors.black12,
+                                ),
                                 const SizedBox(height: 10),
 
                                 Row(
